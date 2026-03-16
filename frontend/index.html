@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Book Generation System</title>
+<style>
+/* ── Reset ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;background:#f8fafc;color:#1e293b;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* ── Header ── */
+header{background:#1e40af;color:#fff;padding:0 20px;height:52px;display:flex;align-items:center;gap:12px;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+header h1{font-size:17px;font-weight:700;letter-spacing:-.3px}
+header .sub{font-size:12px;opacity:.65}
+header a{margin-left:auto;color:#fff;opacity:.75;font-size:12px;text-decoration:none;padding:5px 10px;border:1px solid rgba(255,255,255,.3);border-radius:5px}
+header a:hover{opacity:1;background:rgba(255,255,255,.1)}
+
+/* ── Layout ── */
+.app{display:flex;flex:1;overflow:hidden}
+.sidebar{width:270px;background:#fff;border-right:1px solid #e2e8f0;display:flex;flex-direction:column;flex-shrink:0;overflow:hidden}
+.main{flex:1;overflow-y:auto;padding:22px 24px}
+
+/* ── Sidebar top ── */
+.sb-top{padding:10px;border-bottom:1px solid #e2e8f0;display:flex;gap:7px}
+.sb-top button{flex:1}
+.create-form{padding:12px;border-bottom:1px solid #e2e8f0;background:#f8fafc;display:none}
+.create-form.show{display:block}
+.book-list{flex:1;overflow-y:auto}
+
+/* ── Book list item ── */
+.book-item{padding:11px 14px;cursor:pointer;border-bottom:1px solid #f1f5f9;transition:background .12s}
+.book-item:hover{background:#f8fafc}
+.book-item.active{background:#eff6ff;border-left:3px solid #2563eb}
+.book-item .bt{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.book-item .bm{font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:5px}
+
+/* ── Badges ── */
+.badge{display:inline-block;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:600;white-space:nowrap}
+.b-gray{background:#f1f5f9;color:#64748b}
+.b-blue{background:#dbeafe;color:#1d4ed8}
+.b-yellow{background:#fef9c3;color:#a16207}
+.b-green{background:#dcfce7;color:#15803d}
+.b-purple{background:#f3e8ff;color:#7e22ce}
+.b-orange{background:#ffedd5;color:#c2410c}
+
+/* ── Buttons ── */
+button{font-family:inherit;font-size:13px;cursor:pointer;border:none;border-radius:6px;padding:7px 13px;transition:opacity .15s,background .15s;white-space:nowrap}
+button:disabled{opacity:.4;cursor:not-allowed}
+.btn-p{background:#2563eb;color:#fff} .btn-p:hover:not(:disabled){background:#1d4ed8}
+.btn-s{background:#f1f5f9;color:#374151;border:1px solid #e2e8f0} .btn-s:hover:not(:disabled){background:#e2e8f0}
+.btn-g{background:#16a34a;color:#fff} .btn-g:hover:not(:disabled){background:#15803d}
+.btn-d{background:#dc2626;color:#fff} .btn-d:hover:not(:disabled){background:#b91c1c}
+.btn-v{background:#7c3aed;color:#fff} .btn-v:hover:not(:disabled){background:#6d28d9}
+.btn-sm{padding:5px 11px;font-size:12px}
+.btn-xs{padding:3px 8px;font-size:11px}
+
+/* ── Forms ── */
+input[type=text],textarea,select{font-family:inherit;font-size:13px;border:1px solid #e2e8f0;border-radius:6px;padding:7px 10px;width:100%;background:#fff;color:#1e293b;outline:none;transition:border-color .15s}
+input[type=text]:focus,textarea:focus,select:focus{border-color:#93c5fd;box-shadow:0 0 0 3px rgba(147,197,253,.2)}
+textarea{resize:vertical;min-height:80px;line-height:1.5}
+label{font-size:12px;font-weight:600;color:#475569;display:block;margin-bottom:4px}
+.fg{margin-bottom:12px}
+
+/* ── Cards ── */
+.card{background:#fff;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.card-hdr{padding:13px 16px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;gap:10px}
+.card-hdr h2{font-size:14px;font-weight:700;flex:1}
+.card-body{padding:16px}
+.stage-num{width:24px;height:24px;border-radius:50%;background:#2563eb;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+/* ── Chapter cards ── */
+.ch-card{border:1px solid #e2e8f0;border-radius:8px;margin-bottom:9px;overflow:hidden}
+.ch-hdr{padding:9px 13px;display:flex;align-items:center;gap:9px;cursor:pointer;background:#f8fafc;user-select:none}
+.ch-hdr:hover{background:#f1f5f9}
+.ch-num{font-weight:800;font-size:12px;color:#2563eb;min-width:32px}
+.ch-ttl{flex:1;font-weight:500;font-size:13px}
+.ch-body{padding:14px;border-top:1px solid #f1f5f9;display:none}
+.ch-body.open{display:block}
+.preview{background:#f8fafc;border-radius:6px;padding:10px;font-size:12px;line-height:1.65;max-height:220px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;margin-bottom:12px;color:#475569;border:1px solid #e2e8f0}
+
+/* ── Book header ── */
+.bk-hdr{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}
+.bk-hdr-info{flex:1}
+.bk-hdr-info h1{font-size:21px;font-weight:800;margin-bottom:6px;line-height:1.2}
+.bk-hdr-acts{display:flex;gap:7px;flex-wrap:wrap}
+
+/* ── Outline box ── */
+.outline-box{background:#f8fafc;border-radius:6px;padding:12px;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;max-height:280px;overflow-y:auto;color:#334155;border:1px solid #e2e8f0}
+
+/* ── Flex utils ── */
+.row{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
+.row-c{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+hr.div{border:none;border-top:1px solid #f1f5f9;margin:14px 0}
+
+/* ── Empty ── */
+.empty{text-align:center;padding:60px 20px;color:#94a3b8}
+.empty .ico{font-size:52px;margin-bottom:12px}
+.empty h3{font-size:16px;font-weight:700;color:#64748b;margin-bottom:6px}
+.empty p{font-size:13px}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:22px;right:22px;display:flex;flex-direction:column;gap:7px;z-index:9999}
+.tmsg{padding:10px 15px;border-radius:8px;color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.18);animation:tslide .2s ease;max-width:340px;line-height:1.4}
+.t-ok{background:#16a34a} .t-err{background:#dc2626} .t-info{background:#2563eb}
+@keyframes tslide{from{transform:translateX(40px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ── Spinner ── */
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:rot .6s linear infinite;}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+/* ── Info note ── */
+.note{font-size:12px;color:#94a3b8;margin-left:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📚 Book Generation System</h1>
+  <span class="sub">AI-Powered Pipeline</span>
+  <a href="/docs" target="_blank">API Docs ↗</a>
+</header>
+
+<div class="app">
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+    <div class="sb-top">
+      <button class="btn-p" onclick="toggleForm()">＋ New Book</button>
+      <button class="btn-s" title="Import from Excel (.xlsx)" onclick="document.getElementById('xlsIn').click()">📥 Excel</button>
+      <input type="file" id="xlsIn" accept=".xlsx,.xls" style="display:none" onchange="importExcel(this)">
+    </div>
+
+    <!-- Create form -->
+    <div class="create-form" id="createForm">
+      <div class="fg">
+        <label>Title <span style="color:#dc2626">*</span></label>
+        <input type="text" id="newTitle" placeholder="Enter book title…">
+      </div>
+      <div class="fg">
+        <label>Pre-Outline Notes</label>
+        <textarea id="newNotes" placeholder="Topic, audience, tone, key themes…" style="min-height:64px"></textarea>
+      </div>
+      <div class="row" style="margin-bottom:0">
+        <button class="btn-p btn-sm" onclick="createBook()">Create</button>
+        <button class="btn-s btn-sm" onclick="toggleForm()">Cancel</button>
+      </div>
+    </div>
+
+    <!-- Book list -->
+    <div class="book-list" id="bookList">
+      <div class="empty" style="padding:28px 14px">
+        <div class="ico">📖</div>
+        <p>No books yet</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main" id="mainPanel">
+    <div class="empty">
+      <div class="ico">📚</div>
+      <h3>Welcome to Book Generation System</h3>
+      <p>Create a new book or select one from the sidebar to get started.</p>
+    </div>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  State
+// ════════════════════════════════════════════════════
+let currentId = null;
+
+// ════════════════════════════════════════════════════
+//  Core helpers
+// ════════════════════════════════════════════════════
+async function api(method, path, body = null) {
+  const opts = { method, headers: {} };
+  if (body instanceof FormData) {
+    opts.body = body;
+  } else if (body) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch(path, opts);
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => ({ detail: r.statusText }));
+  if (!r.ok) throw new Error(data.detail || JSON.stringify(data));
+  return data;
+}
+
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = `tmsg t-${type === 'success' ? 'ok' : type === 'error' ? 'err' : 'info'}`;
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
+
+function setLoading(btn, on) {
+  if (!btn) return;
+  if (on) { btn._txt = btn.innerHTML; btn.innerHTML = '<span class="spin"></span>'; btn.disabled = true; }
+  else { if (btn._txt) btn.innerHTML = btn._txt; btn.disabled = false; }
+}
+
+function esc(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ════════════════════════════════════════════════════
+//  Badge helpers
+// ════════════════════════════════════════════════════
+function statusBadge(s) {
+  const m = {
+    pending:               ['b-gray',   'Pending'],
+    outline_generated:     ['b-blue',   'Outline Ready'],
+    outline_regenerated:   ['b-blue',   'Outline Updated'],
+    chapters_initialized:  ['b-yellow', 'Chapters Init'],
+    chapters_in_progress:  ['b-orange', 'In Progress'],
+    chapters_complete:     ['b-purple', 'Chapters Done'],
+    completed:             ['b-green',  'Completed'],
+    draft:                 ['b-blue',   'Draft'],
+    regenerated:           ['b-purple', 'Regenerated'],
+    approved:              ['b-green',  'Approved'],
+  };
+  const [cls, lbl] = m[s] || ['b-gray', s || '—'];
+  return `<span class="badge ${cls}">${lbl}</span>`;
+}
+
+function gateBadge(v) {
+  if (v === 'no_notes_needed') return '<span class="badge b-green">✓ Approved</span>';
+  if (v === 'yes')             return '<span class="badge b-yellow">⏳ Needs Notes</span>';
+  return '<span class="badge b-gray">Paused</span>';
+}
+
+// ════════════════════════════════════════════════════
+//  Sidebar — book list
+// ════════════════════════════════════════════════════
+async function loadBooks() {
+  try {
+    const books = await api('GET', '/books/');
+    const list = document.getElementById('bookList');
+    if (!books.length) {
+      list.innerHTML = '<div class="empty" style="padding:28px 14px"><div class="ico">📖</div><p>No books yet. Create one!</p></div>';
+      return;
+    }
+    list.innerHTML = books.map(b => `
+      <div class="book-item ${b.id === currentId ? 'active' : ''}" onclick="selectBook(${b.id})">
+        <div class="bt">${esc(b.title)}</div>
+        <div class="bm">${statusBadge(b.book_output_status)}</div>
+      </div>`).join('');
+  } catch(e) { toast('Failed to load books: ' + e.message, 'error'); }
+}
+
+function toggleForm() {
+  const f = document.getElementById('createForm');
+  f.classList.toggle('show');
+  if (f.classList.contains('show')) document.getElementById('newTitle').focus();
+}
+
+// ════════════════════════════════════════════════════
+//  Select & render a book
+// ════════════════════════════════════════════════════
+async function selectBook(id) {
+  currentId = id;
+  document.getElementById('mainPanel').innerHTML =
+    '<div class="empty"><div class="ico">⏳</div><p>Loading…</p></div>';
+  try {
+    const book = await api('GET', `/books/${id}`);
+    renderBook(book);
+    loadBooks();
+  } catch(e) { toast('Failed to load book: ' + e.message, 'error'); }
+}
+
+// ════════════════════════════════════════════════════
+//  Render main panel
+// ════════════════════════════════════════════════════
+function renderBook(book) {
+  const chapters = book.chapters || [];
+  const hasOutline  = !!book.outline;
+  const hasChapters = chapters.length > 0;
+  const withContent = chapters.filter(c => c.content).length;
+  const allDone     = hasChapters && withContent === chapters.length;
+
+  document.getElementById('mainPanel').innerHTML = `
+
+    <!-- ── Book Header ── -->
+    <div class="bk-hdr">
+      <div class="bk-hdr-info">
+        <h1>${esc(book.title)}</h1>
+        <div class="row-c" style="gap:6px">
+          ${statusBadge(book.book_output_status)}
+          <span style="font-size:11px;color:#94a3b8">ID: ${book.id}</span>
+          <span style="font-size:11px;color:#94a3b8">${chapters.length} ch. · ${withContent} generated</span>
+        </div>
+      </div>
+      <div class="bk-hdr-acts">
+        <button class="btn-v" id="btnAuto" onclick="autoAdvance(${book.id})" title="Run next pipeline step automatically">🤖 Auto-Advance</button>
+        <button class="btn-d btn-sm" onclick="deleteBook(${book.id})">🗑 Delete</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- STAGE 1 — Outline                      -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="card">
+      <div class="card-hdr">
+        <div class="stage-num">1</div>
+        <h2>Outline Generation</h2>
+        ${gateBadge(book.status_outline_notes)}
+      </div>
+      <div class="card-body">
+
+        <div class="fg">
+          <label>Pre-Outline Notes <span style="color:#dc2626">*</span>
+            <span class="note">(required before generating)</span></label>
+          <textarea id="notesBefore" placeholder="Describe topic, audience, tone, key ideas…">${esc(book.notes_on_outline_before || '')}</textarea>
+        </div>
+
+        <div class="row">
+          <button class="btn-p" id="btnGenOutline" onclick="generateOutline(${book.id})">
+            ✨ ${hasOutline ? 'Re-Generate Outline' : 'Generate Outline'}
+          </button>
+          <button class="btn-s btn-sm" onclick="saveField(${book.id}, 'notes_on_outline_before', 'notesBefore')">💾 Save Notes</button>
+        </div>
+
+        ${hasOutline ? `
+          <div class="fg">
+            <label>Generated Outline</label>
+            <div class="outline-box">${esc(book.outline)}</div>
+          </div>
+
+          <hr class="div">
+
+          <div class="fg">
+            <label>Outline Review Status</label>
+            <div class="row-c">
+              <select id="outlineStatus" style="width:auto">
+                <option value="no"             ${book.status_outline_notes==='no'             ? 'selected':''}>no — paused</option>
+                <option value="yes"            ${book.status_outline_notes==='yes'            ? 'selected':''}>yes — waiting for notes</option>
+                <option value="no_notes_needed"${book.status_outline_notes==='no_notes_needed'? 'selected':''}>no_notes_needed — approved ✓</option>
+              </select>
+              <button class="btn-s btn-sm" onclick="saveOutlineStatus(${book.id})">💾 Save</button>
+            </div>
+          </div>
+
+          <div class="fg">
+            <label>Post-Review Notes <span class="note">(optional — used to regenerate outline)</span></label>
+            <textarea id="notesAfter" placeholder="e.g. More focus on X, remove chapter Y, expand Z…">${esc(book.notes_on_outline_after || '')}</textarea>
+          </div>
+          <div class="row">
+            <button class="btn-s btn-sm" onclick="saveField(${book.id}, 'notes_on_outline_after', 'notesAfter')">💾 Save Notes</button>
+            <button class="btn-p btn-sm" id="btnRegenOutline" onclick="regenerateOutline(${book.id})">🔄 Regenerate Outline</button>
+          </div>
+        ` : `<p style="color:#94a3b8;font-size:13px">Fill in the notes above and click Generate Outline.</p>`}
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- STAGE 2 — Chapters                     -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="card">
+      <div class="card-hdr">
+        <div class="stage-num">2</div>
+        <h2>Chapter Generation</h2>
+        <span style="font-size:12px;color:#94a3b8;margin-left:auto">${withContent} / ${chapters.length} generated</span>
+      </div>
+      <div class="card-body">
+        ${!hasOutline
+          ? '<p style="color:#94a3b8;font-size:13px">Complete Stage 1 first.</p>'
+          : `
+          <div class="row" style="margin-bottom:14px">
+            <button class="btn-s btn-sm" id="btnInit" onclick="initChapters(${book.id})" ${hasChapters ? 'disabled' : ''}>
+              📑 ${hasChapters ? 'Chapters Initialised' : 'Initialize Chapters'}
+            </button>
+            <button class="btn-p btn-sm" id="btnGenNext" onclick="generateNext(${book.id})"
+              ${!hasChapters || allDone ? 'disabled' : ''}>
+              ⚡ Generate Next Chapter
+            </button>
+          </div>
+          ${!hasChapters
+            ? '<p style="color:#94a3b8;font-size:13px">Click "Initialize Chapters" to parse the outline into chapter rows.</p>'
+            : chapters.map(ch => renderChCard(book.id, ch)).join('')}
+        `}
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════ -->
+    <!-- STAGE 3 — Compile                      -->
+    <!-- ══════════════════════════════════════ -->
+    <div class="card">
+      <div class="card-hdr">
+        <div class="stage-num">3</div>
+        <h2>Final Compilation</h2>
+        ${book.book_output_status === 'completed' ? '<span class="badge b-green">✓ Compiled</span>' : ''}
+      </div>
+      <div class="card-body">
+        ${!allDone
+          ? '<p style="color:#94a3b8;font-size:13px">All chapters must be generated before compiling.</p>'
+          : `
+          <div class="fg">
+            <label>Final Review Status</label>
+            <div class="row-c">
+              <select id="finalStatus" style="width:auto">
+                <option value="no"             ${book.final_review_notes_status==='no'             ? 'selected':''}>no — paused</option>
+                <option value="yes"            ${book.final_review_notes_status==='yes'            ? 'selected':''}>yes — waiting for notes</option>
+                <option value="no_notes_needed"${book.final_review_notes_status==='no_notes_needed'? 'selected':''}>no_notes_needed — approved ✓</option>
+              </select>
+              <button class="btn-s btn-sm" onclick="saveFinalStatus(${book.id})">💾 Save</button>
+            </div>
+          </div>
+
+          <div class="fg">
+            <label>Final Review Notes <span class="note">(optional)</span></label>
+            <textarea id="finalNotes" placeholder="Overall feedback…">${esc(book.final_review_notes || '')}</textarea>
+          </div>
+          <button class="btn-s btn-sm" style="margin-bottom:14px"
+            onclick="saveField(${book.id}, 'final_review_notes', 'finalNotes')">💾 Save Notes</button>
+
+          <hr class="div">
+          <div class="row">
+            <button class="btn-g" id="btnCompile" onclick="compileBook(${book.id})">📦 Compile Book (.docx)</button>
+            ${book.docx_path
+              ? `<button class="btn-p" onclick="window.open('/books/${book.id}/download','_blank')">⬇ Download .docx</button>`
+              : ''}
+          </div>
+        `}
+      </div>
+    </div>`;
+}
+
+// ════════════════════════════════════════════════════
+//  Chapter card
+// ════════════════════════════════════════════════════
+function renderChCard(bookId, ch) {
+  return `
+  <div class="ch-card">
+    <div class="ch-hdr" onclick="toggleCh(${ch.id})">
+      <span class="ch-num">Ch.${ch.chapter_number}</span>
+      <span class="ch-ttl">${esc(ch.title || 'Untitled')}</span>
+      ${statusBadge(ch.status)}
+      ${gateBadge(ch.chapter_notes_status)}
+      <span style="font-size:11px;color:#94a3b8;margin-left:2px">${ch.content ? '▾' : '▸'}</span>
+    </div>
+    <div class="ch-body ${ch.content ? 'open' : ''}" id="chb-${ch.id}">
+      ${ch.content
+        ? `<div class="fg"><label>Content Preview</label>
+           <div class="preview">${esc(ch.content.substring(0,500))}${ch.content.length>500 ? '\n\n… (truncated)' : ''}</div></div>`
+        : '<p style="color:#94a3b8;font-size:12px;margin-bottom:10px">Not generated yet.</p>'}
+
+      <div class="fg">
+        <label>Editor Notes</label>
+        <textarea id="chn-${ch.id}" placeholder="Specific feedback for this chapter…" style="min-height:62px">${esc(ch.chapter_notes || '')}</textarea>
+      </div>
+      <div class="fg">
+        <label>Chapter Notes Status</label>
+        <div class="row-c">
+          <select id="chs-${ch.id}" style="width:auto">
+            <option value="no"             ${ch.chapter_notes_status==='no'             ? 'selected':''}>no — paused</option>
+            <option value="yes"            ${ch.chapter_notes_status==='yes'            ? 'selected':''}>yes — waiting for notes</option>
+            <option value="no_notes_needed"${ch.chapter_notes_status==='no_notes_needed'? 'selected':''}>no_notes_needed — approved ✓</option>
+          </select>
+          <button class="btn-s btn-xs" onclick="saveChNotes(${bookId},${ch.id})">💾 Save</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:0">
+        ${!ch.content
+          ? `<button class="btn-p btn-sm" id="bg-${ch.id}" onclick="genCh(${bookId},${ch.id})">⚡ Generate</button>`
+          : `<button class="btn-s btn-sm" id="br-${ch.id}" onclick="regenCh(${bookId},${ch.id})">🔄 Regenerate with Notes</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleCh(id) {
+  document.getElementById('chb-' + id)?.classList.toggle('open');
+}
+
+// ════════════════════════════════════════════════════
+//  Actions — Books
+// ════════════════════════════════════════════════════
+async function createBook() {
+  const title = document.getElementById('newTitle').value.trim();
+  const notes = document.getElementById('newNotes').value.trim();
+  if (!title) { toast('Title is required', 'error'); return; }
+  try {
+    const b = await api('POST', '/books/', { title, notes_on_outline_before: notes || null });
+    toast(`"${b.title}" created!`, 'success');
+    document.getElementById('newTitle').value = '';
+    document.getElementById('newNotes').value = '';
+    toggleForm();
+    await loadBooks();
+    selectBook(b.id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function importExcel(input) {
+  const file = input.files[0]; if (!file) return;
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const books = await api('POST', '/books/import-excel', fd);
+    toast(`Imported ${books.length} book(s)!`, 'success');
+    await loadBooks();
+    if (books.length) selectBook(books[0].id);
+  } catch(e) { toast('Import error: ' + e.message, 'error'); }
+  input.value = '';
+}
+
+async function deleteBook(id) {
+  if (!confirm('Delete this book and all its chapters? This cannot be undone.')) return;
+  try {
+    await api('DELETE', `/books/${id}`);
+    toast('Book deleted.', 'success');
+    currentId = null;
+    document.getElementById('mainPanel').innerHTML =
+      '<div class="empty"><div class="ico">📚</div><h3>Select a book</h3></div>';
+    await loadBooks();
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+// Generic single-field save
+async function saveField(id, field, elId) {
+  const v = document.getElementById(elId)?.value.trim();
+  try {
+    await api('PUT', `/books/${id}`, { [field]: v || null });
+    toast('Saved.', 'success');
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+// ════════════════════════════════════════════════════
+//  Actions — Stage 1: Outline
+// ════════════════════════════════════════════════════
+async function generateOutline(id) {
+  // auto-save notes before
+  const notes = document.getElementById('notesBefore')?.value.trim();
+  if (notes) await api('PUT', `/books/${id}`, { notes_on_outline_before: notes }).catch(()=>{});
+  const btn = document.getElementById('btnGenOutline');
+  setLoading(btn, true);
+  try {
+    const res = await api('POST', `/books/${id}/generate-outline`);
+    toast(res.message || 'Outline generated!', 'success');
+    await selectBook(id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+async function saveOutlineStatus(id) {
+  const v = document.getElementById('outlineStatus').value;
+  try {
+    await api('PUT', `/books/${id}`, { status_outline_notes: v });
+    toast('Outline status saved.', 'success');
+    await selectBook(id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function regenerateOutline(id) {
+  const notes = document.getElementById('notesAfter')?.value.trim();
+  if (notes) await api('PUT', `/books/${id}`, { notes_on_outline_after: notes }).catch(()=>{});
+  const btn = document.getElementById('btnRegenOutline');
+  setLoading(btn, true);
+  try {
+    const res = await api('POST', `/books/${id}/regenerate-outline`);
+    toast(res.message || 'Outline regenerated!', 'success');
+    await selectBook(id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+// ════════════════════════════════════════════════════
+//  Actions — Stage 2: Chapters
+// ════════════════════════════════════════════════════
+async function initChapters(id) {
+  const btn = document.getElementById('btnInit');
+  setLoading(btn, true);
+  try {
+    const res = await api('POST', `/books/${id}/chapters/initialize`);
+    toast(res.message || 'Chapters initialised!', 'success');
+    await selectBook(id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+async function generateNext(id) {
+  const btn = document.getElementById('btnGenNext');
+  setLoading(btn, true);
+  try {
+    const res = await api('POST', `/books/${id}/chapters/generate-next`);
+    const type = res.status === 'all_complete' ? 'success' : res.status === 'waiting_for_notes' ? 'info' : 'success';
+    toast(res.message || 'Chapter generated!', type);
+    await selectBook(id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+async function saveChNotes(bookId, chId) {
+  const notes  = document.getElementById(`chn-${chId}`)?.value.trim();
+  const status = document.getElementById(`chs-${chId}`)?.value;
+  try {
+    await api('PUT', `/books/${bookId}/chapters/${chId}`, {
+      chapter_notes: notes || null,
+      chapter_notes_status: status
+    });
+    toast('Chapter notes saved.', 'success');
+    await selectBook(bookId);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function genCh(bookId, chId) {
+  const btn = document.getElementById(`bg-${chId}`);
+  setLoading(btn, true);
+  try {
+    const res = await api('POST', `/books/${bookId}/chapters/${chId}/generate`);
+    toast(res.message || 'Chapter generated!', 'success');
+    await selectBook(bookId);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+async function regenCh(bookId, chId) {
+  const btn = document.getElementById(`br-${chId}`);
+  setLoading(btn, true);
+  try {
+    const res = await api('POST', `/books/${bookId}/chapters/${chId}/regenerate`);
+    toast(res.message || 'Chapter regenerated!', 'success');
+    await selectBook(bookId);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+// ════════════════════════════════════════════════════
+//  Actions — Stage 3: Compile
+// ════════════════════════════════════════════════════
+async function saveFinalStatus(id) {
+  const v = document.getElementById('finalStatus').value;
+  try {
+    await api('PUT', `/books/${id}`, { final_review_notes_status: v });
+    toast('Final status saved.', 'success');
+    await selectBook(id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+}
+
+async function compileBook(id) {
+  const btn = document.getElementById('btnCompile');
+  setLoading(btn, true);
+  try {
+    const res = await api('POST', `/books/${id}/compile`);
+    toast(res.message || 'Book compiled!', 'success');
+    await selectBook(id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+// ════════════════════════════════════════════════════
+//  Workflow — Auto-Advance
+// ════════════════════════════════════════════════════
+async function autoAdvance(id) {
+  const btn = document.getElementById('btnAuto');
+  setLoading(btn, true);
+  try {
+    const res = await api('POST', `/workflow/${id}/auto-advance`);
+    const type = ['success','all_complete','completed'].includes(res.status) ? 'success'
+               : res.status === 'paused' ? 'info' : 'info';
+    toast(`[${res.status}] ${res.message}`, type);
+    await selectBook(id);
+  } catch(e) { toast('Error: ' + e.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+// ════════════════════════════════════════════════════
+//  Init
+// ════════════════════════════════════════════════════
+loadBooks();
+</script>
+</body>
+</html>
